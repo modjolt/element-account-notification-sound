@@ -1,0 +1,91 @@
+# Builds Element Web v1.12.38 from its source and the patch in this repository, runs the mod's own checks
+# against that source in Chrome, packs the build the way Element packs its own release, tries the package,
+# and only then makes the release. Started by a tag, or by hand to build and try without a release.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  ELEMENT_SHA: 61a61fea4fe40a2286908069f552eba017a25519 # v1.12.38
+  NAME: element-v1.12.38-account-notification-sound
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: mod, persist-credentials: false }
+      - name: Get Element's source, v1.12.38, by commit
+        run: |
+          git init -q app
+          git -C app fetch -q --depth 1 https://github.com/element-hq/element-web.git "$ELEMENT_SHA"
+          git -C app checkout -q FETCH_HEAD
+          test "$(git -C app rev-parse HEAD)" = "$ELEMENT_SHA"
+      - name: Apply the patch
+        run: git -C app apply --whitespace=nowarn "$PWD/mod/account-notification-sound/patch.diff"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '24.22.3' }
+      - name: Install, with the pnpm version Element names
+        working-directory: app
+        run: |
+          npm install -g pnpm@12.25.1
+          for i in 1 2 3; do pnpm install --frozen-lockfile && break; [ $i = 3 ] && exit 1; sleep 30; done
+      - name: Build
+        working-directory: app
+        env: { NX_DAEMON: 'false', NX_NO_CLOUD: 'true', CI: 'true' }
+        run: pnpm --filter element-web exec nx build
+      # The mod's own checks, on this build, in Chrome, against a stand-in homeserver on 127.0.0.1.
+      - name: The mod's own checks
+        run: |
+          mkdir -p checkbuild && cp -R app/apps/web/webapp checkbuild/app
+          export CHROME=/usr/bin/google-chrome APEX_BUILD="$PWD/checkbuild"
+          for mode in stock other choose shown reset; do node mod/account-notification-sound/checks/sound.mjs $mode; done
+      - name: Pack, as Element packs its own release
+        run: |
+          cp app/apps/web/config.sample.json app/apps/web/webapp/
+          mkdir dist && cp -R app/apps/web/webapp "$NAME"
+          tar --owner=0 --group=0 -czf "dist/$NAME.tar.gz" "$NAME"
+          ls -l dist
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: github.ref_type == 'tag'
+        with: { subject-path: 'dist/*' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: dist, path: dist }
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: dist, path: dist }
+      - run: bash build/try.sh dist
+  release:
+    if: github.ref_type == 'tag'
+    needs: try
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: dist, path: dist }
+      - run: cd dist && sha256sum * | tee SHA256SUMS.txt
+      - run: gh release create "$TAG" dist/* --verify-tag --title "Element Web v1.12.38 with one notification sound for the whole account" --notes-file build/release-notes.md
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
