@@ -1,0 +1,1 @@
+One notification sound for the whole Element account: Settings > Notifications > Notification sound, choose an audio file, it plays for new messages in every room without its own sound and syncs to the user's other sessions; Use the default removes it (element-web#5891)

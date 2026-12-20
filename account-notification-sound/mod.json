@@ -1,0 +1,164 @@
+{
+  "apexMod": 2,
+  "minEngine": "0.1.0",
+  "madeWith": "0.4.0-rc.6",
+  "id": "account-notification-sound",
+  "title": "One notification sound for the whole Element account: Settings >…",
+  "app": "element-hq/element-web",
+  "upstream": "https://github.com/element-hq/element-web",
+  "base": {
+    "ref": "v1.12.38",
+    "sha": "61a61fea4fe40a2286908069f552eba017a25519"
+  },
+  "requires": [],
+  "checks": [
+    {
+      "name": "stock",
+      "run": "node \"$APEX_CHECKS/sound.mjs\" stock",
+      "timeout": 300
+    },
+    {
+      "name": "other",
+      "run": "node \"$APEX_CHECKS/sound.mjs\" other",
+      "timeout": 300
+    },
+    {
+      "name": "choose",
+      "run": "node \"$APEX_CHECKS/sound.mjs\" choose",
+      "timeout": 300
+    },
+    {
+      "name": "shown",
+      "run": "node \"$APEX_CHECKS/sound.mjs\" shown",
+      "timeout": 300
+    },
+    {
+      "name": "reset",
+      "run": "node \"$APEX_CHECKS/sound.mjs\" reset",
+      "timeout": 300
+    },
+    {
+      "name": "look",
+      "run": "node \"$APEX_CHECKS/sound.mjs\" look",
+      "timeout": 300
+    }
+  ],
+  "files": [
+    "apps/web/src/components/views/settings/Notifications.tsx",
+    "apps/web/src/components/views/settings/notifications/NotificationSettings2.tsx",
+    "apps/web/src/components/views/settings/notifications/NotificationSoundSettings.tsx",
+    "apps/web/src/i18n/strings/en_EN.json"
+  ],
+  "checkChanges": [
+    {
+      "at": "2026-12-20T01:01:05.270Z",
+      "reason": "The first save tested the app without the mod on a stale build: the build command copied the new build into the old folder. The check now refuses a build folder with a nested webapp/ copy, and the build command clears the folder first.",
+      "files": [
+        "checks/sound.mjs changed"
+      ]
+    },
+    {
+      "at": "2026-12-20T01:09:27.822Z",
+      "reason": "A new mode, look: the section shows only its own buttons (the browser's file input stays hidden), Use the default is disabled while the default is in use, and Choose a sound opens the file chooser.",
+      "files": [
+        "checks/sound.mjs changed"
+      ]
+    },
+    {
+      "at": "2026-12-20T01:10:08.774Z",
+      "reason": "The look check clicks Choose a sound as a user gesture, since a browser opens a file chooser only from one.",
+      "files": [
+        "checks/sound.mjs changed"
+      ]
+    }
+  ],
+  "guards": [
+    "stock",
+    "other"
+  ],
+  "evidence": {
+    "state": "verified",
+    "proven": [
+      "choose",
+      "shown",
+      "reset",
+      "look"
+    ],
+    "guards": [
+      "stock",
+      "other"
+    ],
+    "on": {
+      "version": "v1.12.38",
+      "commit": "61a61fea4fe40a2286908069f552eba017a25519",
+      "os": "darwin-arm64",
+      "osVersion": "27.3",
+      "node": "24.22.3",
+      "date": "2026-12-20"
+    },
+    "record": {
+      "status": "verified",
+      "state": "verified",
+      "ref": "v1.12.38",
+      "commit": "61a61fea4fe40a2286908069f552eba017a25519",
+      "content": "4ccb542d7aeb0f33bfdeaecd0de6aba1756f89333a81fc2a866c6850a7c9483f",
+      "refKind": "tag",
+      "env": {
+        "os": "darwin",
+        "arch": "arm64",
+        "where": "host",
+        "osVersion": "27.3"
+      },
+      "checks": [
+        {
+          "name": "stock",
+          "role": "guard",
+          "result": "pass"
+        },
+        {
+          "name": "other",
+          "role": "guard",
+          "result": "pass"
+        },
+        {
+          "name": "choose",
+          "role": "proof",
+          "result": "pass"
+        },
+        {
+          "name": "shown",
+          "role": "proof",
+          "result": "pass"
+        },
+        {
+          "name": "reset",
+          "role": "proof",
+          "result": "pass"
+        },
+        {
+          "name": "look",
+          "role": "proof",
+          "result": "pass"
+        }
+      ],
+      "date": "2026-12-20",
+      "exact": true
+    }
+  },
+  "setup": {
+    "install": "npm install --prefix .apex/pnpm --no-save --no-package-lock pnpm@12.25.1 && .apex/pnpm/node_modules/.bin/pnpm install --frozen-lockfile --store-dir .apex/pnpm-store",
+    "hints": [],
+    "build": "rm -rf apps/web/webapp \"$MODJOLT_BUILD/app\" && PATH=\"$PWD/.apex/pnpm/node_modules/.bin:$PATH\" NX_DAEMON=false NX_ISOLATE_PLUGINS=false NX_NO_CLOUD=true NX_TUI=false CI=true pnpm --filter element-web exec nx build && cp -R apps/web/webapp \"$MODJOLT_BUILD/app\""
+  },
+  "hash": "4ccb542d7aeb0f33bfdeaecd0de6aba1756f89333a81fc2a866c6850a7c9483f",
+  "listing": {
+    "description": "One notification sound for the whole Element account: Settings >…, for element-hq/element-web v1.12.38. Community mod. Not reviewed by ModJolt. Runs on macOS. Linux not recorded.",
+    "topics": [
+      "vibe-modding",
+      "modjolt-mod",
+      "element-web-mod",
+      "element-web",
+      "javascript"
+    ]
+  }
+}

@@ -1,0 +1,179 @@
+diff --git a/apps/web/src/components/views/settings/Notifications.tsx b/apps/web/src/components/views/settings/Notifications.tsx
+index 87ee6008989627f4e06a0c7bd9d9e9dfa3fb2b02..0c20df5627654e04477b54ce6573a50aff18ab63 100644
+--- a/apps/web/src/components/views/settings/Notifications.tsx
++++ b/apps/web/src/components/views/settings/Notifications.tsx
+@@ -50,6 +50,7 @@ import {
+ import { Caption } from "../typography/Caption";
+ import { SettingsSubsectionHeading } from "./shared/SettingsSubsectionHeading";
+ import { SettingsSubsection } from "./shared/SettingsSubsection";
++import { NotificationSoundSettings } from "./notifications/NotificationSoundSettings";
+ import { doesRoomHaveUnreadMessages } from "../../../Unread";
+ import SettingsFlag from "../elements/SettingsFlag";
+ import { onSubmitPreventDefault } from "../../../utils/form.ts";
+@@ -875,6 +876,7 @@ export default class Notifications extends React.PureComponent<EmptyObject, ISta
+         return (
+             <>
+                 {this.renderTopSection()}
++                {!this.isInhibited && <NotificationSoundSettings />}
+                 {this.renderCategory(RuleClass.VectorGlobal)}
+                 {this.renderCategory(RuleClass.VectorMentions)}
+                 {this.renderCategory(RuleClass.VectorOther)}
+diff --git a/apps/web/src/components/views/settings/notifications/NotificationSettings2.tsx b/apps/web/src/components/views/settings/notifications/NotificationSettings2.tsx
+index 7d22f99b3adcc4060b3d24002a67d5be9c1b5198..456705676fc7f6e0e810c99512729b047e0aa29e 100644
+--- a/apps/web/src/components/views/settings/notifications/NotificationSettings2.tsx
++++ b/apps/web/src/components/views/settings/notifications/NotificationSettings2.tsx
+@@ -31,6 +31,7 @@ import { SettingsBanner } from "../shared/SettingsBanner";
+ import { SettingsSection } from "../shared/SettingsSection";
+ import { SettingsSubsection } from "../shared/SettingsSubsection";
+ import { NotificationPusherSettings } from "./NotificationPusherSettings";
++import { NotificationSoundSettings } from "./NotificationSoundSettings";
+ import SettingsFlag from "../../elements/SettingsFlag";
+ import { SettingsSubsectionHeading } from "../shared/SettingsSubsectionHeading";
+ import { onSubmitPreventDefault } from "../../../../utils/form.ts";
+@@ -229,6 +230,7 @@ export default function NotificationSettings2(): JSX.Element {
+                         }}
+                     />
+                 </SettingsSubsection>
++                <NotificationSoundSettings />
+                 <SettingsSubsection
+                     heading={<SettingsSubsectionHeading heading={_t("settings|notifications|other_section")} as="h2" />}
+                 >
+diff --git a/apps/web/src/components/views/settings/notifications/NotificationSoundSettings.tsx b/apps/web/src/components/views/settings/notifications/NotificationSoundSettings.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..fc2eed31b3e1e614d1c14a47dc5ebfdda7bbd44e
+--- /dev/null
++++ b/apps/web/src/components/views/settings/notifications/NotificationSoundSettings.tsx
+@@ -0,0 +1,114 @@
++/*
++Copyright 2026 ModJolt contributors.
++
++SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
++Please see the LICENSE-AGPL-3.0 and LICENSE-GPL-3.0 files in the repository root for full details.
++*/
++
++import React, { type JSX, useRef, useState } from "react";
++import { logger } from "matrix-js-sdk/src/logger";
++
++import { useMatrixClientContext } from "../../../../contexts/MatrixClientContext";
++import { useSettingValueAt } from "../../../../hooks/useSettings";
++import { _t } from "../../../../languageHandler";
++import { SettingLevel } from "../../../../settings/SettingLevel";
++import SettingsStore from "../../../../settings/SettingsStore";
++import { chromeFileInputFix } from "../../../../utils/BrowserWorkarounds";
++import AccessibleButton from "../../elements/AccessibleButton";
++import { SettingsSubsection } from "../shared/SettingsSubsection";
++import { SettingsSubsectionHeading } from "../shared/SettingsSubsectionHeading";
++
++/**
++ * One notification sound for the whole account. It is stored in the account's settings, which every
++ * session already reads when a room has no sound of its own, so the user's other sessions play it too.
++ */
++export function NotificationSoundSettings(): JSX.Element {
++    const client = useMatrixClientContext();
++    const sound = useSettingValueAt(SettingLevel.ACCOUNT, "notificationSound", null, true);
++    const upload = useRef<HTMLInputElement>(null);
++    const [busy, setBusy] = useState(false);
++    const [failed, setFailed] = useState(false);
++
++    const onFileChosen = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
++        const file = e.target.files?.[0];
++        e.target.value = "";
++        if (!file) return;
++        setBusy(true);
++        setFailed(false);
++        try {
++            // Some browsers report an .ogg audio file as video/ogg.
++            const type = file.type === "video/ogg" ? "audio/ogg" : file.type;
++            const { content_uri: url } = await client.uploadContent(file, { type });
++            await SettingsStore.setValue("notificationSound", null, SettingLevel.ACCOUNT, {
++                name: file.name,
++                type,
++                size: file.size,
++                url,
++            });
++        } catch (err) {
++            logger.error("Unable to save the account's notification sound", err);
++            setFailed(true);
++        } finally {
++            setBusy(false);
++        }
++    };
++
++    const onUseDefault = async (): Promise<void> => {
++        setFailed(false);
++        try {
++            await SettingsStore.setValue("notificationSound", null, SettingLevel.ACCOUNT, null);
++        } catch (err) {
++            logger.error("Unable to reset the account's notification sound", err);
++            setFailed(true);
++        }
++    };
++
++    const name = sound ? sound.name || sound.url : null;
++
++    return (
++        <SettingsSubsection
++            heading={<SettingsSubsectionHeading heading={_t("settings|notifications|sound_section")} as="h2" />}
++            description={_t("settings|notifications|sound_description")}
++            id="mx_NotificationSoundSettings"
++        >
++            <div className="mx_SettingsTab_subsectionText">
++                {_t("settings|notifications|sound_current")}{" "}
++                <code className="mx_NotificationSoundSettings_current">
++                    {name ?? _t("settings|notifications|sound_default")}
++                </code>
++            </div>
++            <form autoComplete="off" noValidate={true} hidden={true}>
++                <input
++                    ref={upload}
++                    type="file"
++                    accept="audio/*"
++                    className="mx_NotificationSound_soundUpload mx_NotificationSoundSettings_upload"
++                    onClick={chromeFileInputFix}
++                    onChange={onFileChosen}
++                    aria-label={_t("settings|notifications|sound_choose")}
++                />
++            </form>
++            <div>
++                <AccessibleButton
++                    kind="primary_outline"
++                    className="mx_NotificationSoundSettings_choose"
++                    disabled={busy}
++                    onClick={() => upload.current?.click()}
++                >
++                    {busy ? _t("settings|notifications|sound_uploading") : _t("settings|notifications|sound_choose")}
++                </AccessibleButton>{" "}
++                <AccessibleButton
++                    kind="primary_outline"
++                    className="mx_NotificationSoundSettings_reset"
++                    disabled={busy || !sound}
++                    onClick={onUseDefault}
++                >
++                    {_t("settings|notifications|sound_use_default")}
++                </AccessibleButton>
++            </div>
++            {failed && (
++                <div className="mx_NotificationSoundSettings_error">{_t("settings|notifications|sound_error")}</div>
++            )}
++        </SettingsSubsection>
++    );
++}
+diff --git a/apps/web/src/i18n/strings/en_EN.json b/apps/web/src/i18n/strings/en_EN.json
+index 703f7bc502c8d2cb9384522abef682a359627cc9..ee6ff6f6307c59cd4ee07a28a923d85120d00425 100644
+--- a/apps/web/src/i18n/strings/en_EN.json
++++ b/apps/web/src/i18n/strings/en_EN.json
+@@ -2815,6 +2815,14 @@
+             "rule_suppress_notices": "Messages sent by bot",
+             "rule_tombstone": "When rooms are upgraded",
+             "show_message_desktop_notification": "Show message in desktop notification",
++            "sound_choose": "Choose a sound",
++            "sound_current": "Sound for new messages:",
++            "sound_default": "Default",
++            "sound_description": "Plays for new messages in every room that has no sound of its own. It is saved to your account, so your other sessions play it too.",
++            "sound_error": "The sound could not be saved. Try again.",
++            "sound_section": "Notification sound",
++            "sound_uploading": "Uploading…",
++            "sound_use_default": "Use the default",
+             "voip": "Audio and Video calls"
+         },
+         "preferences": {

@@ -1,0 +1,16 @@
+{
+  "note": "Selected by the author for this page. A selection is not an approval: publishing needs the person's own approval of the exact plan, in their own terminal.",
+  "approved": [
+    {
+      "file": "evidence/account-notification-sound.gif",
+      "alt": "Element Web, Settings > Notifications. Under the device switches, a new Notification sound section reads Sound for new messages: Default. A sound file is chosen, and the line changes to doorbell.wav",
+      "approved": true,
+      "size": 47073,
+      "sha256": "fcc2f3bfd4d622c6204743e3494dd7b9261b6fa7799c099c8bb94c60d2193216",
+      "record": {
+        "content": "4ccb542d7aeb0f33bfdeaecd0de6aba1756f89333a81fc2a866c6850a7c9483f",
+        "date": "2026-12-20"
+      }
+    }
+  ]
+}
