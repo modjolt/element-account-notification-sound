@@ -46,7 +46,7 @@ jobs:
         run: |
           mkdir -p checkbuild && cp -R app/apps/web/webapp checkbuild/app
           export CHROME=/usr/bin/google-chrome APEX_BUILD="$PWD/checkbuild"
-          for mode in stock other choose shown reset; do node mod/account-notification-sound/checks/sound.mjs $mode; done
+          for mode in stock other choose shown reset look; do node mod/account-notification-sound/checks/sound.mjs $mode; done
       - name: Pack, as Element packs its own release
         run: |
           cp app/apps/web/config.sample.json app/apps/web/webapp/
